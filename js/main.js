@@ -325,10 +325,10 @@ states.battle = {
   },
   update(dt, raw) {
     if (G.paused) {
-      if (input.hit('Escape')) togglePause(false);
+      if (input.hit('KeyP', 'Escape')) togglePause(false);
       return;
     }
-    if (input.hit('Escape') && !stateData.over) { togglePause(true); return; }
+    if (input.hit('KeyP', 'Escape') && !stateData.over) { togglePause(true); return; }
 
     stateData.time += dt;
 

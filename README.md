@@ -33,10 +33,10 @@ Classic Custom Robo flow: **Garage → assemble your robo → launch into the Ho
 | `WASD` | Move (camera-relative) |
 | `Space` | Jump — press again in the air to **air-dash** (body-dependent, up to 3) |
 | `Shift` | Ground dash |
-| `LMB` / `J` | Fire gun (auto-aims at the opponent, Custom Robo style) |
-| `RMB` / `K` | Throw bomb (arcs to the target's predicted position) |
-| `E` / `L` | Deploy pod |
-| `Esc` | Pause · `M` mute · `Enter` (garage) launch |
+| `H` / `LMB` | Fire gun (auto-aims at the opponent, Custom Robo style) |
+| `J` / `RMB` | Throw bomb (arcs to the target's predicted position) |
+| `K` | Deploy pod |
+| `P` | Pause · `M` mute · `Enter` (garage) launch |
 
 **Down system:** every hit fills the yellow gauge under the HP bar. Fill it and the robo is
 slammed into a knockdown — invincible while down and briefly while getting up, just like the

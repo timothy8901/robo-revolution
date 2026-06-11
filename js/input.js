@@ -56,9 +56,9 @@ class Input {
       move: { x: wx, z: wz },
       jump: this.hit('Space'),
       dash: this.hit('ShiftLeft', 'ShiftRight'),
-      fire: this.held('Mouse0', 'KeyJ'),
-      bomb: this.hit('Mouse2', 'KeyK'),
-      pod: this.hit('KeyE', 'KeyL'),
+      fire: this.held('KeyH', 'Mouse0'),   // gun  — H (or LMB)
+      bomb: this.hit('KeyJ', 'Mouse2'),    // bomb — J (or RMB)
+      pod: this.hit('KeyK', 'KeyE'),       // pod  — K (E kept as alt)
     };
   }
 
