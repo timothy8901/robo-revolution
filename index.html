@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ROBO REVOLUTION — a Custom Robo fan tribute</title>
+<meta name="description" content="ROBO REVOLUTION — a neon arena robot battler. Build your robo, fight in the Holosseum. A Not Tim Games fan tribute to Custom Robo." />
+<link rel="stylesheet" href="css/style.css" />
+<style>
+  /* --- page shell: let the game sit in a viewport-sized stage with a footer below --- */
+  html, body { overflow-x: hidden; overflow-y: auto; height: auto; min-height: 100%; background: #04060e; }
+  /* A non-none transform makes the game's position:fixed overlays resolve against
+     this stage instead of the viewport, so the studio footer can flow beneath it. */
+  #stage {
+    position: relative; width: 100vw; height: 100vh;
+    overflow: hidden; transform: translateZ(0);
+  }
+  /* --- studio footer --- */
+  #site-footer {
+    width: 100%; box-sizing: border-box;
+    padding: 40px 16px 52px;
+    background: linear-gradient(180deg, #04060e 0%, #090c18 100%);
+    border-top: 1px solid rgba(65, 232, 255, 0.18);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    font-family: "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
+  }
+  #site-footer .scroll-hint {
+    font-size: 12px; letter-spacing: 0.22em; color: rgba(223, 244, 255, 0.4);
+    text-transform: uppercase;
+  }
+  #site-footer img.studio {
+    width: min(440px, 78vw); height: auto; display: block; border-radius: 12px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 18px 50px rgba(0, 0, 0, 0.55);
+  }
+  #site-footer .links { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+  #site-footer .links a {
+    color: #41e8ff; text-decoration: none; font-size: 13px; letter-spacing: 0.12em;
+    text-transform: uppercase; border-bottom: 1px solid transparent; padding-bottom: 2px;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  #site-footer .links a:hover { color: #fff; border-color: #41e8ff; }
+  #site-footer .copy { font-size: 11px; letter-spacing: 0.08em; color: rgba(223, 244, 255, 0.32); text-align: center; }
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="gl"></canvas>
+
+<!-- post fx overlays -->
+<div id="vignette"></div>
+<div id="scanlines"></div>
+<div id="damage-flash"></div>
+<div id="letterbox" class="hidden"><div class="bar top"></div><div class="bar bot"></div></div>
+
+<!-- ===================== BATTLE HUD ===================== -->
+<div id="hud" class="hidden">
+  <div class="hp-wrap">
+    <div class="hp-block left">
+      <div class="hp-name" id="name-l">RAY-LANCER</div>
+      <div class="hp-bar"><div class="hp-ghost" id="hp-l-ghost"></div><div class="hp-fill" id="hp-l-fill"></div></div>
+      <div class="down-bar"><div class="down-fill" id="down-l"></div></div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="hp-block right">
+      <div class="hp-name" id="name-r">RIVAL</div>
+      <div class="hp-bar"><div class="hp-ghost" id="hp-r-ghost"></div><div class="hp-fill enemy" id="hp-r-fill"></div></div>
+      <div class="down-bar"><div class="down-fill enemy" id="down-r"></div></div>
+    </div>
+  </div>
+
+  <div class="chips">
+    <div class="chip" id="chip-gun"><div class="ring" id="ring-gun"></div><div class="key">LMB / J</div><div class="lbl" id="lbl-gun">GUN</div></div>
+    <div class="chip" id="chip-bomb"><div class="ring" id="ring-bomb"></div><div class="key">RMB / K</div><div class="lbl" id="lbl-bomb">BOMB</div></div>
+    <div class="chip" id="chip-pod"><div class="ring" id="ring-pod"></div><div class="key">E / L</div><div class="lbl" id="lbl-pod">POD</div></div>
+    <div class="chip slim" id="chip-dash"><div class="ring" id="ring-dash"></div><div class="key">SHIFT</div><div class="lbl">DASH</div></div>
+  </div>
+
+  <div class="hint">WASD MOVE&ensp;·&ensp;SPACE JUMP / AIR-DASH&ensp;·&ensp;ESC PAUSE&ensp;·&ensp;M MUTE</div>
+</div>
+
+<div id="announce"></div>
+
+<!-- ===================== TITLE ===================== -->
+<div id="title" class="panel">
+  <div class="logo">
+    <div class="logo-top">ROBO</div>
+    <div class="logo-bottom">REVOLUTION</div>
+  </div>
+  <div class="tag">HOLOSSEUM&ensp;ARENA&ensp;BATTLE</div>
+  <div class="press" id="press-start">CLICK&ensp;OR&ensp;PRESS&ensp;ANY&ensp;KEY</div>
+  <div class="foot">A fan-made tribute to <b>CUSTOM ROBO&nbsp;: BATTLE REVOLUTION</b> · original code &amp; art · not affiliated with Nintendo / NOISE</div>
+</div>
+
+<!-- ===================== GARAGE ===================== -->
+<div id="garage" class="panel side hidden">
+  <div class="g-head">
+    <div class="g-title">GARAGE</div>
+    <div class="g-sub">ASSEMBLE&ensp;YOUR&ensp;ROBO</div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button class="tab sel" data-cat="body">BODY</button>
+    <button class="tab" data-cat="gun">GUN</button>
+    <button class="tab" data-cat="bomb">BOMB</button>
+    <button class="tab" data-cat="pod">POD</button>
+    <button class="tab" data-cat="legs">LEGS</button>
+  </div>
+
+  <div id="part-list"></div>
+  <div id="part-info"></div>
+
+  <div class="g-stats" id="stat-bars">
+    <div class="stat-row"><span>ARMOR</span><div class="bar"><div class="fill" id="st-hp"></div></div></div>
+    <div class="stat-row"><span>SPEED</span><div class="bar"><div class="fill" id="st-speed"></div></div></div>
+    <div class="stat-row"><span>AIR</span><div class="bar"><div class="fill" id="st-air"></div></div></div>
+    <div class="stat-row"><span>ATTACK</span><div class="bar"><div class="fill" id="st-atk"></div></div></div>
+    <div class="stat-row"><span>DOWN</span><div class="bar"><div class="fill" id="st-down"></div></div></div>
+  </div>
+
+  <div class="g-diff">
+    <span class="g-lbl">OPPONENT</span>
+    <div id="difficulty">
+      <button class="diff-btn" data-d="rookie">ROOKIE</button>
+      <button class="diff-btn sel" data-d="ace">ACE</button>
+      <button class="diff-btn" data-d="legend">LEGEND</button>
+    </div>
+  </div>
+
+  <button id="btn-launch">LAUNCH&ensp;BATTLE&ensp;▶</button>
+  <div class="g-foot">loadout auto-saved</div>
+</div>
+
+<!-- ===================== PAUSE ===================== -->
+<div id="pause" class="panel center hidden">
+  <div class="p-title">PAUSED</div>
+  <button id="btn-resume">RESUME</button>
+  <button id="btn-pause-garage">RETURN TO GARAGE</button>
+  <button id="btn-pause-title">QUIT TO TITLE</button>
+  <div class="p-foot">M — mute&ensp;·&ensp;ESC — resume</div>
+</div>
+
+<!-- ===================== RESULT ===================== -->
+<div id="result" class="panel center hidden">
+  <div class="r-verdict" id="r-verdict">BATTLE SET</div>
+  <div class="r-stats" id="r-stats"></div>
+  <button id="btn-rematch">REMATCH</button>
+  <button id="btn-result-garage">GARAGE</button>
+  <button id="btn-result-title">TITLE</button>
+</div>
+
+<div id="banner" class="hidden"></div>
+<div id="fps" class="hidden"></div>
+</div><!-- /#stage -->
+
+<!-- ===================== STUDIO FOOTER ===================== -->
+<footer id="site-footer">
+  <div class="scroll-hint">▾ &nbsp; a Not Tim Games joint &nbsp; ▾</div>
+  <img class="studio" src="assets/not-tim-games.jpg" alt="Not Tim Games" />
+  <div class="links">
+    <a href="https://timothy8901.github.io/elder-story-rpg/" target="_blank" rel="noopener">▸ Play Elder Story</a>
+    <a href="https://github.com/timothy8901/robo-revolution" target="_blank" rel="noopener">▸ Source on GitHub</a>
+  </div>
+  <div class="copy">ROBO REVOLUTION · original code &amp; art · a fan tribute to Custom Robo, not affiliated with Nintendo / NOISE</div>
+</footer>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/jsm/"
+  }
+}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
