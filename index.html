@@ -15,6 +15,38 @@
     position: relative; width: 100vw; height: 100vh;
     overflow: hidden; transform: translateZ(0);
   }
+  /* --- controls legend, shown beneath the gameplay screen --- */
+  #controls-legend {
+    width: 100%; box-sizing: border-box;
+    padding: 30px 16px 26px;
+    background: #060912;
+    border-top: 1px solid rgba(65, 232, 255, 0.18);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    font-family: "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
+  }
+  #controls-legend .cl-title {
+    font-family: "Avenir Next Condensed", "Arial Narrow", sans-serif;
+    font-style: italic; font-weight: 800; letter-spacing: 0.26em;
+    font-size: 14px; color: #41e8ff; text-transform: uppercase;
+    text-shadow: 0 0 16px rgba(65, 232, 255, 0.5);
+  }
+  #controls-legend .cl-grid {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px;
+    max-width: 900px;
+  }
+  #controls-legend .cl-row { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+  #controls-legend .cl-keys { display: flex; gap: 4px; }
+  #controls-legend kbd {
+    display: inline-block; min-width: 16px; text-align: center;
+    padding: 3px 8px; font-size: 12px; font-family: inherit; font-weight: 700;
+    color: #dff4ff; background: rgba(20, 34, 64, 0.7);
+    border: 1px solid rgba(65, 232, 255, 0.35); border-bottom-width: 2px;
+    border-radius: 5px; box-shadow: 0 0 10px rgba(65, 232, 255, 0.12);
+  }
+  #controls-legend .cl-act {
+    font-size: 12.5px; letter-spacing: 0.08em; color: rgba(223, 244, 255, 0.66);
+    text-transform: uppercase;
+  }
   /* --- studio footer --- */
   #site-footer {
     width: 100%; box-sizing: border-box;
@@ -151,6 +183,21 @@
 <div id="banner" class="hidden"></div>
 <div id="fps" class="hidden"></div>
 </div><!-- /#stage -->
+
+<!-- ===================== CONTROLS (beneath the gameplay screen) ===================== -->
+<section id="controls-legend">
+  <div class="cl-title">Controls</div>
+  <div class="cl-grid">
+    <div class="cl-row"><span class="cl-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span class="cl-act">Move</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>Space</kbd></span><span class="cl-act">Jump / Air-dash</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>Shift</kbd></span><span class="cl-act">Dash</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>H</kbd><span class="cl-act" style="margin:0 2px">/</span><kbd>LMB</kbd></span><span class="cl-act">Gun</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>J</kbd><span class="cl-act" style="margin:0 2px">/</span><kbd>RMB</kbd></span><span class="cl-act">Bomb</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>K</kbd></span><span class="cl-act">Pod</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>P</kbd></span><span class="cl-act">Pause</span></div>
+    <div class="cl-row"><span class="cl-keys"><kbd>M</kbd></span><span class="cl-act">Mute</span></div>
+  </div>
+</section>
 
 <!-- ===================== STUDIO FOOTER ===================== -->
 <footer id="site-footer">
