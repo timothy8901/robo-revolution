@@ -1,0 +1,36 @@
+{
+  "striker": [
+    {"name": "05 | Blued titanium", "role": "dark", "rgb": [0.1932, 0.219, 0.2477]},
+    {"name": "07 | Carbon recess", "role": "dark", "rgb": [0.0249, 0.0362, 0.046]},
+    {"name": "03 | Edged aluminium", "role": "trim", "rgb": [0.2469, 0.2785, 0.2873]},
+    {"name": "02 | Frost enamel", "role": "armor", "rgb": [0.4648, 0.5003, 0.5094]},
+    {"name": "06 | Graphite composite", "role": "dark", "rgb": [0.1317, 0.1526, 0.1827]},
+    {"name": "08 | Optical seal", "role": "dark", "rgb": [0.0518, 0.1578, 0.171]},
+    {"name": "01 | Glacier porcelain", "role": "armor", "rgb": [0.5263, 0.5477, 0.5498]},
+    {"name": "09 | Ion cyan", "role": "glow", "rgb": [0.1412, 0.949, 0.9882]},
+    {"name": "04 | Crown highlight", "role": "armor", "rgb": [0.497, 0.5096, 0.5055]}
+  ],
+  "aerial": [
+    {"name": "05 | Graphite • actuator", "role": "dark", "rgb": [0.2431, 0.2824, 0.3216]},
+    {"name": "06 | Carbon • recess", "role": "dark", "rgb": [0.1098, 0.149, 0.1882]},
+    {"name": "03 | Stratus • cool silver", "role": "trim", "rgb": [0.6941, 0.7608, 0.7922]},
+    {"name": "01 | Cirrus • ceramic pearl", "role": "armor", "rgb": [0.8941, 0.9255, 0.9412]},
+    {"name": "04 | Titanium • gunmetal", "role": "trim", "rgb": [0.4078, 0.4628, 0.5059]},
+    {"name": "07 | Polished edge alloy", "role": "trim", "rgb": [0.8039, 0.8627, 0.8902]},
+    {"name": "10 | Petrol • insulated glass", "role": "dark", "rgb": [0.1177, 0.4745, 0.5255]},
+    {"name": "02 | Glacial • highlight enamel", "role": "armor", "rgb": [0.9608, 0.9686, 0.9765]},
+    {"name": "08 | Ion • cyan phosphor", "role": "glow", "rgb": [0.0706, 0.8745, 0.9255]},
+    {"name": "09 | Ion • caustic", "role": "glow", "rgb": [0.4902, 0.9804, 0.9922]}
+  ],
+  "titan": [
+    {"name": "01 | Glacier ceramic · enamel", "role": "armor", "rgb": [0.5224, 0.5441, 0.5465]},
+    {"name": "06 | Recess · carbon seal", "role": "dark", "rgb": [0.098, 0.1216, 0.1569]},
+    {"name": "07 | Lathed nickel", "role": "dark", "rgb": [0.2248, 0.2472, 0.255]},
+    {"name": "03 | Grey enamel · shadow panels", "role": "trim", "rgb": [0.2672, 0.2881, 0.2954]},
+    {"name": "04 | Blue graphite · hard anodised", "role": "dark", "rgb": [0.1701, 0.1914, 0.2118]},
+    {"name": "05 | Carbon titanium frame", "role": "dark", "rgb": [0.1143, 0.1289, 0.1502]},
+    {"name": "10 | Deep teal optic", "role": "dark", "rgb": [0.0257, 0.0982, 0.1061]},
+    {"name": "08 | Ion cyan · luminous ceramic", "role": "glow", "rgb": [0.0431, 0.8706, 0.9294]},
+    {"name": "02 | Porcelain · bevel light", "role": "trim", "rgb": [0.3399, 0.3499, 0.3484]}
+  ]
+}

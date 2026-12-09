@@ -17,61 +17,57 @@
   }
   /* --- controls legend, shown beneath the gameplay screen --- */
   #controls-legend {
-    width: 100%; box-sizing: border-box;
-    padding: 30px 16px 26px;
-    background: #060912;
-    border-top: 1px solid rgba(65, 232, 255, 0.18);
-    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    width: 100%; box-sizing: border-box; padding: 26px 16px 24px;
+    background: #120b08; border-top: 5px solid #ffd23f;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
     font-family: "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
   }
   #controls-legend .cl-title {
-    font-family: "Avenir Next Condensed", "Arial Narrow", sans-serif;
-    font-style: italic; font-weight: 800; letter-spacing: 0.26em;
-    font-size: 14px; color: #41e8ff; text-transform: uppercase;
-    text-shadow: 0 0 16px rgba(65, 232, 255, 0.5);
+    font-family: "Impact", "Haettenschweiler", "Futura Condensed ExtraBold", "Futura-CondensedExtraBold", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Black", sans-serif; font-weight: 900; font-stretch: condensed; font-size: 24px; letter-spacing: 0.12em;
+    color: #ffd23f; transform: rotate(-2deg) skewX(-8deg);
   }
-  #controls-legend .cl-grid {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px;
-    max-width: 900px;
-  }
+  #controls-legend .cl-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 24px; max-width: 920px; }
   #controls-legend .cl-row { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
-  #controls-legend .cl-keys { display: flex; gap: 4px; }
+  #controls-legend .cl-keys { display: flex; align-items: center; gap: 4px; }
   #controls-legend kbd {
-    display: inline-block; min-width: 16px; text-align: center;
-    padding: 3px 8px; font-size: 12px; font-family: inherit; font-weight: 700;
-    color: #dff4ff; background: rgba(20, 34, 64, 0.7);
-    border: 1px solid rgba(65, 232, 255, 0.35); border-bottom-width: 2px;
-    border-radius: 5px; box-shadow: 0 0 10px rgba(65, 232, 255, 0.12);
+    display: inline-block; min-width: 18px; text-align: center; padding: 3px 8px;
+    font-family: "Impact", "Haettenschweiler", "Futura Condensed ExtraBold", "Futura-CondensedExtraBold", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Black", sans-serif; font-weight: 900; font-stretch: condensed; font-size: 14px; letter-spacing: 0.04em;
+    color: #120b08; background: #fff3d6; border: 2px solid #fff3d6; border-radius: 3px; box-shadow: 3px 3px 0 #ffd23f;
   }
   #controls-legend .cl-act {
-    font-size: 12.5px; letter-spacing: 0.08em; color: rgba(223, 244, 255, 0.66);
-    text-transform: uppercase;
+    font-family: "Impact", "Haettenschweiler", "Futura Condensed ExtraBold", "Futura-CondensedExtraBold", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "DejaVu Sans Condensed", "Liberation Sans Narrow", "Arial Black", sans-serif; font-weight: 900; font-stretch: condensed; font-size: 14px; letter-spacing: 0.08em;
+    color: #fff3d6; text-transform: uppercase;
   }
   /* --- studio footer --- */
   #site-footer {
-    width: 100%; box-sizing: border-box;
-    padding: 40px 16px 52px;
-    background: linear-gradient(180deg, #04060e 0%, #090c18 100%);
-    border-top: 1px solid rgba(65, 232, 255, 0.18);
+    width: 100%; box-sizing: border-box; padding: 38px 16px 50px;
+    background: #1b120d; border-top: 4px solid #2c1d14;
     display: flex; flex-direction: column; align-items: center; gap: 16px;
     font-family: "Avenir Next", "Helvetica Neue", system-ui, sans-serif;
   }
-  #site-footer .scroll-hint {
-    font-size: 12px; letter-spacing: 0.22em; color: rgba(223, 244, 255, 0.4);
-    text-transform: uppercase;
-  }
+  #site-footer .scroll-hint { font-size: 12px; letter-spacing: 0.22em; color: rgba(255, 243, 214, 0.5); text-transform: uppercase; }
   #site-footer img.studio {
-    width: min(440px, 78vw); height: auto; display: block; border-radius: 12px;
-    box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 18px 50px rgba(0, 0, 0, 0.55);
+    width: min(440px, 78vw); height: auto; display: block; border: 5px solid #120b08; border-radius: 4px;
+    box-shadow: 9px 9px 0 #ffd23f;
   }
   #site-footer .links { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
   #site-footer .links a {
-    color: #41e8ff; text-decoration: none; font-size: 13px; letter-spacing: 0.12em;
-    text-transform: uppercase; border-bottom: 1px solid transparent; padding-bottom: 2px;
+    color: #ffd23f; text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: 0.12em;
+    text-transform: uppercase; border-bottom: 2px solid transparent; padding-bottom: 2px;
     transition: border-color 0.15s ease, color 0.15s ease;
   }
-  #site-footer .links a:hover { color: #fff; border-color: #41e8ff; }
-  #site-footer .copy { font-size: 11px; letter-spacing: 0.08em; color: rgba(223, 244, 255, 0.32); text-align: center; }
+  #site-footer .links a:hover { color: #fff; border-color: #ffd23f; }
+  #site-footer .copy { font-size: 11px; letter-spacing: 0.08em; color: rgba(255, 243, 214, 0.38); text-align: center; }
+
+  /* --- packed for the Pixel Pigeon arcade iframe: a compact controls strip under the stage, no scroll --- */
+  html.packed, html.packed body { overflow: hidden; height: 100%; }
+  html.packed #stage { height: calc(100vh - 44px); }
+  html.packed #controls-legend { height: 44px; padding: 0 10px; justify-content: center; border-top-width: 3px; gap: 0; }
+  html.packed #controls-legend .cl-title { display: none; }
+  html.packed #controls-legend .cl-grid { flex-wrap: nowrap; gap: 0 14px; max-width: none; overflow: hidden; }
+  html.packed #controls-legend kbd { font-size: 12px; padding: 1px 6px; box-shadow: 2px 2px 0 #ffd23f; }
+  html.packed #controls-legend .cl-act { font-size: 12px; }
+  html.packed #site-footer { display: none; }
 </style>
 </head>
 <body>
@@ -118,7 +114,7 @@
     <div class="logo-top">ROBO</div>
     <div class="logo-bottom">REVOLUTION</div>
   </div>
-  <div class="tag">HOLOSSEUM&ensp;ARENA&ensp;BATTLE</div>
+  <div class="tag">DUSTBOWL&ensp;HOLOSSEUM&ensp;·&ensp;ARENA&ensp;BATTLE</div>
   <div class="press" id="press-start">CLICK&ensp;OR&ensp;PRESS&ensp;ANY&ensp;KEY</div>
   <div class="foot">A fan-made tribute to <b>CUSTOM ROBO&nbsp;: BATTLE REVOLUTION</b> · original code &amp; art · not affiliated with Nintendo / NOISE</div>
 </div>

@@ -1,10 +1,12 @@
 // ============ guns, bombs, pods — pooled projectiles ============
 import * as THREE from 'three';
 import { GUNS, BOMBS, PODS, ARENA } from './config.js';
+import { FX_LAYER } from './toon.js';
 
 const T1 = new THREE.Vector3();
 const T2 = new THREE.Vector3();
 const T3 = new THREE.Vector3();
+const ZAXIS = new THREE.Vector3(0, 0, 1);
 const BOMB_GRAV = 22;
 
 function glowSpriteTexture() {
@@ -70,6 +72,7 @@ export class Weapons {
         new THREE.MeshBasicMaterial({ color: 0x4be8ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
       );
       ring.rotation.x = Math.PI / 2;
+      ring.layers.set(FX_LAYER);
       const sprMat = new THREE.SpriteMaterial({ map: this.glowTex, color: 0x4be8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
       const spr = new THREE.Sprite(sprMat);
       spr.scale.setScalar(1.0);
@@ -88,6 +91,7 @@ export class Weapons {
     const key = owner.loadout.gun;
     const cfg = GUNS[key];
     owner.cd.gun = cfg.cd;
+    if (owner.snapAim) owner.snapAim(target);   // raise the arm cannon before the first round
 
     if (cfg.kind2 === 'spread') {
       owner.recoil = 1;
@@ -275,6 +279,9 @@ export class Weapons {
         s.vel.copy(T3).multiplyScalar(sp);
       }
       s.mesh.position.addScaledVector(s.vel, dt);
+      T3.copy(s.vel).normalize();
+      s.mesh.quaternion.setFromUnitVectors(ZAXIS, T3);
+      s.mesh.scale.set(s.size, s.size, s.size * 2.4);
       const p = s.mesh.position;
       G.fx.trail(p, s.color, 0.26 * s.size, 0.16);
 

@@ -65,7 +65,7 @@ export class HUD {
     const p = Math.round(Math.max(0, Math.min(1, frac)) * 100);
     el.style.background = frac <= 0
       ? 'none'
-      : `conic-gradient(rgba(10,16,30,0.88) ${p}%, transparent ${p}%)`;
+      : `conic-gradient(rgba(18,11,8,0.6) ${p}%, transparent ${p}%)`;
     chip.classList.toggle('ready', frac <= 0);
   }
 

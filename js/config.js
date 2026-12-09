@@ -123,9 +123,10 @@ export const DIFFICULTY = {
   legend: { name: 'LEGEND', reaction: 0.2,  aimErr: 0.03, aggression: 1.3, dodge: 0.75, hpMul: 1.12 },
 };
 
+// comic team colours: hero blue + gold trim vs. raider red + bone trim
 export const PALETTES = {
-  player: { armor: 0x2456e8, armorDark: 0x121a36, trim: 0x7e94c8, accent: 0x40f0ff, glow: 0x41e8ff, rim: 0x38d6ff },
-  enemy:  { armor: 0xe02838, armorDark: 0x2e1018, trim: 0xc08468, accent: 0xff8a2a, glow: 0xff5a3a, rim: 0xff2d80 },
+  player: { armor: 0x2f6fd8, armorDark: 0x262a33, trim: 0xf2c24c, accent: 0x6fe6ff, glow: 0x6fe6ff, rim: 0xfff0d6 },
+  enemy:  { armor: 0xd23b2b, armorDark: 0x2c2320, trim: 0xece2cc, accent: 0xffa53a, glow: 0xffb347, rim: 0xfff0d6 },
 };
 
 export const DEFAULT_LOADOUT = { body: 'striker', gun: 'blaster', bomb: 'impact', pod: 'seeker', legs: 'rocket' };

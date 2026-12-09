@@ -1,5 +1,7 @@
 // ============ particles, lightning, shards, rings, flashes, shake ============
 import * as THREE from 'three';
+import { FX_LAYER, comicMat } from './toon.js';
+import { ComicFX } from './comicfx.js';
 
 const MAX_P = 4096;
 const TMP = new THREE.Vector3();
@@ -105,12 +107,13 @@ export class FX {
     // ---- glowing debris shards ----
     const SHARDS = 48;
     this.shardCount = SHARDS;
-    const shardGeo = new THREE.TetrahedronGeometry(0.13);
-    const shardMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const shardGeo = new THREE.DodecahedronGeometry(0.12, 0);
+    const shardMat = comicMat({ color: 0xffffff, hatch: 1, hatchFreq: 9, grime: 0.4, grimeFreq: 5, spec: 0.4 });
     this.shards = new THREE.InstancedMesh(shardGeo, shardMat, SHARDS);
     this.shards.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.shards.frustumCulled = false;
-    this.shards.renderOrder = 51;
+    this.shards.castShadow = true;
+    this.shards.userData.inkId = 132;
     this.shardData = [];
     for (let i = 0; i < SHARDS; i++) {
       this.shardData.push({ life: 0, maxLife: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), rot: new THREE.Euler(), av: new THREE.Vector3() });
@@ -118,6 +121,9 @@ export class FX {
     }
     this.shardDummy = new THREE.Object3D();
     scene.add(this.shards);
+
+    // ---- comic layer: inked puffs, star bursts, sound words, damage numbers, scorch ----
+    this.comic = new ComicFX(scene);
 
     // ---- ring pool ----
     this.rings = [];
@@ -129,6 +135,7 @@ export class FX {
       }));
       m.visible = false;
       m.renderOrder = 49;
+      m.layers.set(FX_LAYER);
       scene.add(m);
       this.rings.push({ mesh: m, t: 1, dur: 1, r0: 1, r1: 2 });
     }
@@ -262,7 +269,7 @@ export class FX {
       s.vel.set(Math.cos(a) * Math.cos(el) * sp, Math.sin(el) * sp + 3, Math.sin(a) * Math.cos(el) * sp);
       s.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
       s.av.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
-      this.shards.setColorAt(i, CTMP.set(colors[i % colors.length]).multiplyScalar(1.6));
+      this.shards.setColorAt(i, CTMP.set(colors[i % colors.length]));
     }
     if (this.shards.instanceColor) this.shards.instanceColor.needsUpdate = true;
   }
@@ -282,6 +289,8 @@ export class FX {
   // ---- light flash ----
   flash(p, color, intensity = 60, dur = 0.32, dist = 16) {
     const slot = this.lights.find((l) => l.t >= l.dur) || this.lights[0];
+    // tuned for the sunlit toon world: a flash should warm nearby surfaces, not white them out
+    intensity *= 0.12;
     slot.t = 0; slot.dur = dur; slot.peak = intensity;
     const l = slot.light;
     l.visible = true;
@@ -291,47 +300,51 @@ export class FX {
     l.intensity = intensity;
   }
 
-  // ---- THE explosion: multi-stage, dual-color, electric ----
-  explosion(p, color, { radius = 3, big = 1, color2 = null } = {}) {
-    const cMain = color;
-    const cAlt = color2 ?? neonComplement(color);
+  setCamera(cam) { this.comic.setCamera(cam); }
+  damageNumber(p, value, opts) { this.comic.number(p, value, opts); }
+  word(p, kind, color) { this.comic.word(p, kind, color); }
+  // kicked-up deck dust (landings, dashes, touchdowns)
+  dust(p, size = 1) {
+    this.comic.smoke({ x: p.x, y: 0.15, z: p.z }, { radius: 0.5 * size, count: Math.round(3 + 2 * size), dark: 0.78, rise: 0.3, spread: 2.4, life: 0.55 });
+  }
+
+  // ---- THE explosion: comic fireball, inked smoke, flash star, debris, sound word, scorch ----
+  explosion(p, color, { radius = 3, big = 1, color2 = null, word = true, kind = null } = {}) {
+    const C = this.comic;
     const pos = p.clone ? p.clone() : new THREE.Vector3(p.x, p.y, p.z);
+    const cAlt = color2 ?? neonComplement(color);
 
-    // stage 0 — hard white core + main burst + bolts
-    this.burst(pos, 0xffffff, { count: 12, speed: 4.5, life: 0.22, size: 0.85, up: 1, gravity: 0, drag: 4 });
-    this.burst(pos, cMain, { count: 30 * big, speed: 10 * big, life: 0.6, size: 0.5, up: 4, gravity: -6, hueJitter: 0.08 });
-    this.spawnBolts(pos, [0xffffff, cAlt], { count: 6, radius: radius * 0.95, dur: 0.3 });
-    this.spawnShards(pos, [cMain, cAlt, 0xffe65a], { count: 8 + 6 * big, speed: 8 * big });
-    this.ring(pos, 0xffffff, { r0: 0.2, r1: radius * 1.05, dur: 0.28, opacity: 0.85 });
-    this.flash(pos, cMain, 95 * big, 0.34, 9 + radius * 3);
-
-    // stage 1 — counter-color detonation
-    this.schedule(0.07, () => {
-      this.burst(pos, cAlt, { count: 22 * big, speed: 7.5 * big, life: 0.55, size: 0.42, up: 3, gravity: -4, hueJitter: 0.1 });
-      this.ring(pos, cAlt, { r0: 0.3, r1: radius * 1.8, dur: 0.5, opacity: 0.8 });
-      this.flash(TMP.copy(pos).add(TMP2.set(0.4, 0.5, -0.3)), cAlt, 55 * big, 0.3, 8 + radius * 2.5);
-      this.spawnBolts(pos, [cAlt, cMain], { count: 4, radius: radius * 0.95, dur: 0.24 });
-    });
-
-    // stage 2 — lingering embers, slow multicolor drift
-    this.schedule(0.13, () => {
-      this.burst(pos, cMain, { count: 14, speed: 3.5, life: 1.1, size: 0.3, up: 2.5, gravity: -2, drag: 1.2, hueJitter: 0.55 });
-    });
+    // flash frame: a big pale star with a smaller coloured one popping inside it
+    C.star(pos, 0xfff1c0, { size: radius * (0.34 + big * 0.1), dur: 0.13 });
+    C.star(pos, color, { size: radius * 0.24, dur: 0.1, delay: 0.025 });
+    // fireball, then rolling smoke
+    C.fireball(pos, { radius: radius * 0.4 * (0.85 + big * 0.2), count: Math.round(9 + 6 * big), tint: color });
+    this.schedule(0.09, () => C.smoke(pos, { radius: radius * 0.48, count: Math.round(6 + 5 * big), dark: 0.34 }));
+    // debris chunks, sparks, embers
+    this.spawnShards(pos, [0x2e2724, 0x51463d, 0x8a7a68, color], { count: 6 + 5 * big, speed: 8 * big });
+    this.burst(pos, 0xffd27a, { count: 14 * big, speed: 13, life: 0.38, size: 0.18, up: 3, gravity: -18, drag: 1 });
+    this.burst(pos, color, { count: 10 * big, speed: 6, life: 0.7, size: 0.26, up: 3, gravity: -5, hueJitter: 0.05 });
+    this.ring(pos, 0xfff1c8, { r0: 0.3, r1: radius * 1.5, dur: 0.42, opacity: 0.5 });
+    this.flash(pos, 0xffb24a, 90 * big, 0.34, 9 + radius * 3);
+    this.spawnBolts(pos, [cAlt, 0xffffff], { count: 2, radius: radius * 0.75, dur: 0.16 });
+    if (word) C.word(new THREE.Vector3(pos.x, pos.y + radius * 0.55 + 0.7, pos.z), kind || (big >= 1.2 ? 'big' : 'mid'), color);
+    if (pos.y < 1.8 && Math.abs(pos.x) < 13 && Math.abs(pos.z) < 13) C.scorch(pos, radius * 0.65);
 
     this.shake(0.36 * big);
-    if (big >= 1.2 && this.onImpact) this.onImpact(big);
+    if (big >= 1.5 && this.onImpact) this.onImpact(big);
   }
 
   muzzle(p, color) {
-    this.burst(p, color, { count: 5, speed: 3, life: 0.14, size: 0.3, gravity: 0, up: 0.4, drag: 4 });
-    this.flash(p, color, 16, 0.09, 6);
+    this.comic.star(p, 0xfff3c0, { size: 0.42, dur: 0.07 });
+    this.burst(p, color, { count: 5, speed: 3, life: 0.14, size: 0.26, gravity: 0, up: 0.4, drag: 4 });
+    this.flash(p, color, 14, 0.09, 6);
   }
 
   hitSpark(p, color) {
-    this.sparks(p, color, 10);
-    this.spawnBolts(p, [0xffffff, color], { count: 2, radius: 1.0, dur: 0.16 });
-    this.ring(p, color, { r0: 0.1, r1: 1.1, dur: 0.25, flat: false, opacity: 0.7 });
-    this.flash(p, color, 24, 0.12, 7);
+    this.comic.star(p, 0xffffff, { size: 0.6, dur: 0.09 });
+    this.comic.star(p, color, { size: 0.36, dur: 0.07, delay: 0.02 });
+    this.sparks(p, 0xffe08a, 10);
+    this.flash(p, color, 22, 0.12, 7);
   }
 
   // ---- camera shake ----
@@ -349,6 +362,7 @@ export class FX {
 
   update(dt) {
     this.time += dt;
+    this.comic.update(dt);
 
     // scheduled sub-stages
     for (let i = this.pending.length - 1; i >= 0; i--) {
@@ -438,6 +452,7 @@ export class FX {
     for (const l of this.lights) { l.t = l.dur; l.light.visible = false; l.light.intensity = 0; }
     for (const b of this.bolts) { b.t = b.dur; b.mesh.visible = false; }
     for (const s of this.shardData) s.life = 0;
+    this.comic.clear();
     this.trauma = 0;
   }
 }

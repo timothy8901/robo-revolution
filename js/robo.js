@@ -1,38 +1,12 @@
-// ============ procedural robo: model, physics, states ============
+// ============ robo: modeled mech (or procedural frame), physics, states ============
 import * as THREE from 'three';
 import { BODIES, LEGS, DOWN_THRESHOLD } from './config.js';
+import { comicMat, setInkId, toFxLayer } from './toon.js';
+import { getMech } from './mechs.js';
 
 const GRAV = 32;
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
-
-// shared 4-step toon ramp
-let _grad = null;
-function toonGradient() {
-  if (_grad) return _grad;
-  const data = new Uint8Array([70, 140, 215, 255]);
-  _grad = new THREE.DataTexture(data, 4, 1, THREE.RedFormat);
-  _grad.minFilter = _grad.magFilter = THREE.NearestFilter;
-  _grad.needsUpdate = true;
-  return _grad;
-}
-
-// cel material with neon fresnel rim baked into the shader
-function toonMat(color, rimColor, rimStrength = 1.35) {
-  const m = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimColor = { value: new THREE.Color(rimColor) };
-    shader.uniforms.uRimStrength = { value: rimStrength };
-    shader.fragmentShader = 'uniform vec3 uRimColor;\nuniform float uRimStrength;\n' +
-      shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        float rimF = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.8);
-        totalEmissiveRadiance += uRimColor * rimF * uRimStrength;`
-      );
-  };
-  return m;
-}
 
 function capsule(r, len, mat, cast = true) {
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), mat);
@@ -100,14 +74,14 @@ export class Robo {
 
   buildMesh() {
     const P = this.palette;
-    const s = this.body.scale;
-    const rim = P.rim ?? P.accent;
-    this.matArmor = toonMat(P.armor, rim, 1.5);
-    this.matDark = toonMat(P.armorDark, rim, 0.9);
-    this.matTrim = toonMat(P.trim, rim, 1.2);
-    this.matGlow = new THREE.MeshStandardMaterial({ color: 0x05070d, emissive: P.accent, emissiveIntensity: 2.6, metalness: 0.1, roughness: 0.4 });
+    this.matArmor = comicMat({ color: P.armor, hatch: 1, hatchFreq: 13, grime: 0.28, grimeFreq: 2.6, scratch: 0.55, spec: 0.5, specPow: 46, rim: 0.16, rimColor: P.rim ?? 0xfff0d6 });
+    this.matDark = comicMat({ color: P.armorDark, hatch: 1, hatchFreq: 15, grime: 0.3, grimeFreq: 3.0, scratch: 0.35, spec: 0.35, specPow: 40, rim: 0.1 });
+    this.matTrim = comicMat({ color: P.trim, hatch: 1, hatchFreq: 14, grime: 0.22, grimeFreq: 2.8, scratch: 0.4, spec: 0.85, specPow: 70, rim: 0.14 });
+    this.matGlow = new THREE.MeshStandardMaterial({ color: 0x05070d, emissive: P.glow, emissiveIntensity: 2.4, metalness: 0, roughness: 1 });
     this.matExhaust = new THREE.MeshBasicMaterial({ color: P.accent, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.flashMats = [this.matArmor, this.matTrim, this.matDark];
+    this.kneeL = this.kneeR = this.elbowL = this.elbowR = null;
+    this.aimT = 0; this.aimBlend = 0;
 
     const g = new THREE.Group();
     this.group = g;
@@ -115,6 +89,78 @@ export class Robo {
     this.rig = rig;
     g.add(rig);
 
+    const T = getMech(this.loadout.body);
+    if (T) this.buildFromTemplate(T); else this.buildProcedural();
+
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    setInkId(g, this.isPlayer ? 100 : 101);
+    for (const j of this.jets) { toFxLayer(j); j.castShadow = false; }
+    g.scale.setScalar(this.body.scale);
+    this.G.scene.add(g);
+  }
+
+  // modeled mech: hang each segment on a pivot group at its joint
+  buildFromTemplate(T) {
+    const roleMat = { armor: this.matArmor, trim: this.matTrim, dark: this.matDark, glow: this.matGlow };
+    const I = T.info;
+    const hang = (parent, seg, pivot) => {
+      const S = T.segs[seg];
+      if (!S) return;
+      for (const [role, geo] of Object.entries(S.roles)) {
+        const m = new THREE.Mesh(geo, roleMat[role] || this.matArmor);
+        m.position.copy(pivot).negate();
+        m.userData.sharedGeo = true;
+        parent.add(m);
+      }
+    };
+    const joint = (parent, parentPivot, seg) => {
+      const grp = new THREE.Group();
+      parent.add(grp);
+      const S = T.segs[seg];
+      if (!S) return grp;
+      grp.position.copy(S.pivot).sub(parentPivot);
+      hang(grp, seg, S.pivot);
+      return grp;
+    };
+    const waistY = I.hipY + 0.06;
+    const hipsW = new THREE.Vector3(0, I.hipY, 0), torsoW = new THREE.Vector3(0, waistY, 0);
+    this.hips = new THREE.Group(); this.hips.position.copy(hipsW); this.rig.add(this.hips);
+    this.torso = new THREE.Group(); this.torso.position.copy(torsoW); this.rig.add(this.torso);
+    hang(this.torso, 'body', torsoW);
+
+    this.legL = joint(this.hips, hipsW, 'thighL');
+    this.legR = joint(this.hips, hipsW, 'thighR');
+    if (T.segs.shinL) this.kneeL = joint(this.legL, T.segs.thighL.pivot, 'shinL');
+    if (T.segs.shinR) this.kneeR = joint(this.legR, T.segs.thighR.pivot, 'shinR');
+    this.head = joint(this.torso, torsoW, 'head');
+    // "armR" is always the gun arm for the animation code, whichever side the cannon is on
+    const gs = I.gunSide, ss = gs === 'R' ? 'L' : 'R';
+    this.armR = joint(this.torso, torsoW, 'armUp' + gs);
+    this.armL = joint(this.torso, torsoW, 'armUp' + ss);
+    if (T.segs['armLow' + gs]) this.elbowR = joint(this.armR, T.segs['armUp' + gs].pivot, 'armLow' + gs);
+    if (T.segs['armLow' + ss]) this.elbowL = joint(this.armL, T.segs['armUp' + ss].pivot, 'armLow' + ss);
+
+    this.muzzle = new THREE.Object3D();
+    const mParent = this.elbowR || this.armR;
+    const mPivot = this.elbowR ? T.segs['armLow' + gs].pivot : (T.segs['armUp' + gs]?.pivot || torsoW);
+    this.muzzle.position.copy(I.muzzle || new THREE.Vector3(0, 0.9, 0.3)).sub(mPivot);
+    mParent.add(this.muzzle);
+
+    const bb = I.bodyBox;
+    this.jets = [];
+    for (const sx of [-1, 1]) {
+      const ex = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.46, 10), this.matExhaust);
+      ex.rotation.x = Math.PI + 0.5;
+      ex.position.set(sx * (bb.max.x - bb.min.x) * 0.16, (bb.min.y + bb.max.y) * 0.5 + 0.05 - waistY, bb.min.z - 0.1);
+      this.torso.add(ex);
+      this.jets.push(ex);
+    }
+    this.modeled = true;
+  }
+
+  // procedural frame (used when a model file is missing)
+  buildProcedural() {
+    const rig = this.rig;
     // ----- legs -----
     const hips = new THREE.Group();
     hips.position.y = 1.08;
@@ -242,19 +288,6 @@ export class Robo {
       this.jets.push(ex);
     }
 
-    // anime ink outlines: inverted hull on every cel-shaded part
-    this.outlineMat = new THREE.MeshBasicMaterial({ color: 0x010207, side: THREE.BackSide, toneMapped: false });
-    const toonMats = new Set([this.matArmor, this.matDark, this.matTrim]);
-    const toOutline = [];
-    g.traverse((o) => { if (o.isMesh && toonMats.has(o.material)) toOutline.push(o); });
-    for (const m of toOutline) {
-      const shell = new THREE.Mesh(m.geometry, this.outlineMat);
-      shell.scale.setScalar(1.07);
-      m.add(shell);
-    }
-
-    g.scale.setScalar(s);
-    this.G.scene.add(g);
   }
 
   get pos() { return this.group.position; }
@@ -284,6 +317,7 @@ export class Robo {
   }
 
   update(dt, cmd, enemy) {
+    this.target = enemy;
     const G = this.G;
     this.animT += dt;
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
@@ -373,7 +407,7 @@ export class Robo {
       this.cd.dash = this.dashCd;
       this.dashT = 0.18;
       G.audio.dash();
-      G.fx.ring(this.pos, this.palette.glow, { r0: 0.2, r1: 1.6, dur: 0.32, opacity: 0.55 });
+      G.fx.dust(this.pos, 0.8);
     }
 
     this.physics(dt, move);
@@ -383,7 +417,7 @@ export class Robo {
       this.airDashLeft = this.maxAirDash;
       this.landLag = this.landLagBase;
       G.audio.land();
-      G.fx.burst(this.pos, 0x9ad8ff, { count: 8, speed: 3.5, life: 0.3, size: 0.26, up: 1, gravity: -2 });
+      G.fx.dust(this.pos, 1);
     }
 
     // --- face the enemy (signature auto-aim) ---
@@ -477,47 +511,75 @@ export class Robo {
     const speed01 = Math.min(1, Math.hypot(this.vel.x, this.vel.z) / this.speed);
     const moving = speed01 > 0.12 && this.grounded;
     if (moving) this.runPhase += dt * (7 + 5 * speed01);
-
     const t = this.animT;
+    const k6 = Math.min(1, 6 * dt), k8 = Math.min(1, 8 * dt), k10 = Math.min(1, 10 * dt);
+    const bend = (n, v, k) => { if (n) n.rotation.x = lerpA(n.rotation.x, v, k); };
+
     if (this.state === 'active') {
       if (!this.grounded) {
-        // air pose
-        this.legL.rotation.x = lerpA(this.legL.rotation.x, 0.5, 10 * dt);
-        this.legR.rotation.x = lerpA(this.legR.rotation.x, 0.18, 10 * dt);
-        this.rig.rotation.x = lerpA(this.rig.rotation.x, this.vel.y > 2 ? 0.12 : -0.06, 6 * dt);
+        // tuck: thighs forward, knees folded
+        this.legL.rotation.x = lerpA(this.legL.rotation.x, -0.55, k10);
+        this.legR.rotation.x = lerpA(this.legR.rotation.x, -0.12, k10);
+        bend(this.kneeL, 1.0, k10); bend(this.kneeR, 0.55, k10);
+        this.rig.rotation.x = lerpA(this.rig.rotation.x, this.vel.y > 2 ? 0.12 : -0.06, k6);
         this.rig.position.y = 0;
       } else if (moving) {
-        const sw = Math.sin(this.runPhase) * 0.62 * speed01;
+        const ph = this.runPhase;
+        const sw = Math.sin(ph) * 0.62 * speed01;
         this.legL.rotation.x = sw;
         this.legR.rotation.x = -sw;
-        this.armL.rotation.x = -sw * 0.5;
-        // lean into movement
+        bend(this.kneeL, Math.max(0, Math.sin(ph + 1.7)) * 1.05 * speed01 + 0.06, 1);
+        bend(this.kneeR, Math.max(0, Math.sin(ph + 1.7 + Math.PI)) * 1.05 * speed01 + 0.06, 1);
+        this.armL.rotation.x = -sw * 0.45 - 0.12;
         const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
         const fwd = move.x * fx + move.z * fz;
         const side = move.x * fz - move.z * fx;
-        this.rig.rotation.x = lerpA(this.rig.rotation.x, fwd * 0.16, 8 * dt);
-        this.rig.rotation.z = lerpA(this.rig.rotation.z, -side * 0.12, 8 * dt);
-        this.rig.position.y = Math.abs(Math.sin(this.runPhase)) * 0.05;
+        this.rig.rotation.x = lerpA(this.rig.rotation.x, fwd * 0.16, k8);
+        this.rig.rotation.z = lerpA(this.rig.rotation.z, -side * 0.12, k8);
+        this.rig.position.y = Math.abs(Math.sin(ph)) * 0.05;
       } else {
-        this.legL.rotation.x = lerpA(this.legL.rotation.x, 0, 8 * dt);
-        this.legR.rotation.x = lerpA(this.legR.rotation.x, 0, 8 * dt);
-        this.armL.rotation.x = lerpA(this.armL.rotation.x, 0, 8 * dt);
-        this.rig.rotation.x = lerpA(this.rig.rotation.x, 0, 6 * dt);
-        this.rig.rotation.z = lerpA(this.rig.rotation.z, 0, 6 * dt);
-        this.rig.position.y = Math.sin(t * 2.4) * 0.028;
+        this.legL.rotation.x = lerpA(this.legL.rotation.x, 0, k8);
+        this.legR.rotation.x = lerpA(this.legR.rotation.x, 0, k8);
+        bend(this.kneeL, 0.08, k8); bend(this.kneeR, 0.08, k8);
+        this.armL.rotation.x = lerpA(this.armL.rotation.x, -0.18, k8);
+        this.rig.rotation.x = lerpA(this.rig.rotation.x, 0, k6);
+        this.rig.rotation.z = lerpA(this.rig.rotation.z, 0, k6);
+        this.rig.position.y = Math.sin(t * 2.4) * 0.028 - 0.015;
       }
-      // gun arm: slight ready pose + aim pitch + recoil
-      const dy = enemy ? (enemy.pos.y - this.pos.y) : 0;
-      const dist = enemy ? Math.hypot(enemy.pos.x - this.pos.x, enemy.pos.z - this.pos.z) : 8;
-      const pitch = Math.atan2(dy, Math.max(2, dist));
-      this.armR.rotation.x = -0.18 - pitch * 0.7 - this.recoil * 0.7;
-      this.torso.rotation.x = -pitch * 0.18 - this.recoil * 0.08;
-      this.head.rotation.x = -pitch * 0.3;
-      // core pulse
+      // shield arm guards, cannon arm comes up to point at the target while firing
+      bend(this.elbowL, -0.55, k8);
+      this.aimT = Math.max(0, this.aimT - dt);
+      const aimTarget = this.aimT > 0 ? 1 : 0;
+      this.aimBlend += (aimTarget - this.aimBlend) * Math.min(1, (aimTarget ? 16 : 3.5) * dt);
+      this.applyAim();
+      this.torso.rotation.x = -this.aimPitch() * 0.18 - this.recoil * 0.08;
+      this.head.rotation.x = -this.aimPitch() * 0.3;
       this.matGlow.emissiveIntensity = 2.1 + Math.sin(t * 5) * 0.35 + this.recoil * 1.6;
     }
 
     this.updateJets(dt, !this.grounded || this.dashT > 0);
+  }
+
+  aimPitch() {
+    const e = this.target;
+    if (!e) return 0;
+    const dy = e.pos.y - this.pos.y;
+    const dist = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z);
+    return Math.atan2(dy, Math.max(2, dist));
+  }
+
+  applyAim() {
+    const ab = this.aimBlend;
+    this.armR.rotation.x = lerpA(-0.12, -1.45 - this.aimPitch(), ab) - this.recoil * 0.45;
+    if (this.elbowR) this.elbowR.rotation.x = lerpA(-0.3, -0.04, ab) - this.recoil * 0.3;
+  }
+
+  // called by the weapon code the instant a gun fires, so the first shot leaves the barrel
+  snapAim(target) {
+    if (target) this.target = target;
+    this.aimT = Math.max(this.aimT, 1.1);
+    this.aimBlend = 1;
+    this.applyAim();
   }
 
   updateJets(dt, on) {
@@ -552,6 +614,7 @@ export class Robo {
     this.vel.z += V.z * power;
 
     this.G.audio[this.isPlayer ? 'hurt' : 'hit']();
+    if (dealt > 0.5) this.G.fx.damageNumber(this.chestPos(V2), dealt, { big: dealt >= 60, down: down >= 40 });
 
     if (this.hp <= 0) {
       this.die(V);
@@ -579,6 +642,7 @@ export class Robo {
     G.hitStop(0.09, 0.05);
     if (G.glitch) G.glitch(0.55);
     G.hud.announce('DOWN!', this.isPlayer ? 'warn' : '', 700);
+    G.fx.word(this.chestPos(V2).add(V.set(0, 1.1, 0)), 'hit', 0xffd34b);
   }
 
   die(dir) {
@@ -592,10 +656,8 @@ export class Robo {
 
   dispose() {
     this.G.scene.remove(this.group);
-    this.group.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material && o.material.dispose) o.material.dispose();
-    });
+    this.group.traverse((o) => { if (o.geometry && !o.userData.sharedGeo) o.geometry.dispose(); });
+    for (const m of [this.matArmor, this.matDark, this.matTrim, this.matGlow, this.matExhaust]) m.dispose();
   }
 }
 

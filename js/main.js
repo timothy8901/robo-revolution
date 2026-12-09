@@ -4,14 +4,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeGradePass } from './post.js';
+import { InkPrepass, makeInkPass } from './ink.js';
+import { COMIC, FX_LAYER } from './toon.js';
+import { preloadMechs } from './mechs.js';
 
 import { PALETTES, BODIES, DIFFICULTY, DEFAULT_LOADOUT, ENEMY_NAMES, randomEnemyLoadout } from './config.js';
 import { input } from './input.js';
 import { audio } from './audio.js';
 import { FX } from './fx.js';
-import { buildArena } from './arena.js';
+import { buildArena, SUN_DIR } from './arena.js';
 import { Robo } from './robo.js';
 import { Weapons } from './weapons.js';
 import { AI } from './ai.js';
@@ -28,42 +30,65 @@ window.addEventListener('error', (e) => showError(`[error] ${e.message} @ ${e.fi
 window.addEventListener('unhandledrejection', (e) => showError(`[promise] ${e.reason}`));
 
 // ---------- renderer ----------
+// The renderer is sized to the game stage, not the window: in the arcade iframe the stage
+// is shorter than the page so a controls strip fits underneath.
 const canvas = document.getElementById('gl');
+const stageEl = document.getElementById('stage') || document.body;
+function viewSize() {
+  const r = stageEl.getBoundingClientRect();
+  return { w: Math.max(2, Math.round(r.width)), h: Math.max(2, Math.round(r.height)) };
+}
+let VS = viewSize();
+let pixelRatio = Math.min(window.devicePixelRatio, 1.75);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(pixelRatio);
+renderer.setSize(VS.w, VS.h);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(56, VS.w / VS.h, 0.1, 600);
 camera.position.set(0, 4, 16);
+camera.layers.enable(FX_LAYER);
 
-// PBR environment reflections
-{
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-}
-
-// HDR pipeline: MSAA render target -> bloom -> tonemap
-const rt = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, { samples: 4, type: THREE.HalfFloatType });
+// pipeline: ink prepass (normals + ids + depth) -> colour (MSAA HDR) -> ink lines -> light bloom
+//           -> neutral tone map -> comic grade
+const rt = new THREE.WebGLRenderTarget(VS.w * pixelRatio, VS.h * pixelRatio, { samples: 4, type: THREE.HalfFloatType });
 const composer = new EffectComposer(renderer, rt);
+const inkPre = new InkPrepass(scene, camera, VS.w * pixelRatio, VS.h * pixelRatio);
+composer.addPass(inkPre);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.8, 0.5, 0.72);
+const inkPass = makeInkPass(inkPre, camera);
+composer.addPass(inkPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(VS.w, VS.h), 0.32, 0.35, 0.93);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const grade = makeGradePass();
 composer.addPass(grade);
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function syncPostSizes() {
+  const bw = VS.w * pixelRatio, bh = VS.h * pixelRatio;
+  inkPass.uniforms.uTexel.value.set(1 / bw, 1 / bh);
+  inkPass.uniforms.uThick.value = Math.max(1, bh / 1080) * 1.05;
+  grade.uniforms.uAspect.value = VS.w / VS.h;
+}
+syncPostSizes();
+
+function onResize() {
+  VS = viewSize();
+  camera.aspect = VS.w / VS.h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(VS.w, VS.h);
+  composer.setPixelRatio(pixelRatio);
+  composer.setSize(VS.w, VS.h);
+  syncPostSizes();
   if (G.state === 'garage') applyGarageViewOffset();
-});
+}
+window.addEventListener('resize', onResize);
+if (window.ResizeObserver) new ResizeObserver(() => onResize()).observe(stageEl);
 
 // ---------- game context ----------
 const params = new URLSearchParams(location.search);
@@ -91,6 +116,7 @@ if (saved) { G.loadout = { ...DEFAULT_LOADOUT, ...saved.loadout }; G.difficulty 
 
 G.fx = new FX(scene);
 G.fx.onImpact = () => G.impactFlash(0.45);
+G.fx.setCamera(camera);
 G.arena = buildArena(G);
 G.weapons = new Weapons(G);
 G.hud = new HUD();
@@ -153,7 +179,7 @@ function battleCamera(dt, snap = false) {
 }
 
 function applyGarageViewOffset() {
-  const w = window.innerWidth, h = window.innerHeight;
+  const w = VS.w, h = VS.h;
   camera.setViewOffset(w, h, Math.min(w * 0.16, 240), 0, w, h);
 }
 
@@ -281,7 +307,8 @@ states.intro = {
       if (k >= 1 && !stateData.landed[landKey]) {
         stateData.landed[landKey] = true;
         G.fx.ring(robo.pos, robo.palette.glow, { r0: 0.3, r1: 2.6, dur: 0.5 });
-        G.fx.burst(robo.pos, robo.palette.glow, { count: 22, speed: 7, life: 0.45, size: 0.3, up: 2 });
+        G.fx.dust(robo.pos, 1.8);
+        G.fx.comic.star(VEC.set(robo.pos.x, 0.6, robo.pos.z), 0xfff1c0, { size: 1.1, dur: 0.12 });
         G.fx.shake(0.3);
         audio.land();
         robo.updateJets(raw, false);
@@ -362,7 +389,8 @@ states.battle = {
       stateData.win = !G.enemy.alive;
       const loser = stateData.win ? G.enemy : G.player;
       loser.chestPos(VEC);
-      G.fx.explosion(VEC.clone(), loser.palette.glow, { radius: 3.6, big: 1.6 });
+      G.fx.explosion(VEC.clone(), 0xff8a3d, { radius: 3.6, big: 1.6, word: false });
+      G.fx.word(VEC.clone().setY(VEC.y + 2.6), 'ko', 0xff5a2e);
       audio.explosion(1.4);
       G.hitStop(0.18, 0.04);
       G.slowMo(1.6, 0.22);
@@ -517,38 +545,50 @@ function tick(raw) {
     G.fx.applyShake(camera, raw);
   }
 
-  // cinematic grade: glitch + impact flash decay
-  G.glitchV = Math.max(0, G.glitchV - raw * 2.1);
-  G.flashV = Math.max(0, G.flashV - raw * 5.5);
+  // comic grade: action lines (knockdowns/KOs) + impact frame decay
+  G.glitchV = Math.max(0, G.glitchV - raw * 1.8);
+  G.flashV = Math.max(0, G.flashV - raw * 6.5);
   grade.uniforms.uTime.value += raw;
-  grade.uniforms.uGlitch.value = Math.min(1, G.glitchV);
+  grade.uniforms.uPunch.value = Math.min(1, G.glitchV);
   grade.uniforms.uFlash.value = Math.min(0.85, G.flashV);
+
+  // the cel shader's painted glint needs the sun in view space
+  camera.updateMatrixWorld();
+  COMIC.uSunView.value.copy(SUN_DIR).transformDirection(camera.matrixWorldInverse);
 
   composer.render();
   input.endFrame();
 
-  // fps + adaptive quality
+  // fps + adaptive resolution
   fpsAcc += raw; fpsFrames++;
   if (fpsAcc >= 0.5) {
     fpsNow = Math.round(fpsFrames / fpsAcc);
     fpsAcc = 0; fpsFrames = 0;
-    if (showFps) G.hud.setFps(fpsNow + ' fps');
-    if (fpsNow < 42) lowFpsT += 0.5; else lowFpsT = 0;
-    if (lowFpsT >= 3 && !mirrorKilled) {
-      mirrorKilled = true;
-      if (G.mirror) G.mirror.visible = false;
-      console.log('[quality] low fps — floor reflection disabled');
+    if (showFps) G.hud.setFps(`${fpsNow} fps · ${pixelRatio.toFixed(2)}x`);
+    if (fpsNow < 42 && document.visibilityState === 'visible') lowFpsT += 0.5; else lowFpsT = 0;
+    if (lowFpsT >= 3 && pixelRatio > 1.0 && !mirrorKilled) {
+      lowFpsT = 0;
+      pixelRatio = Math.max(1.0, pixelRatio - 0.35);
+      if (pixelRatio <= 1.0) mirrorKilled = true;
+      onResize();
+      console.log('[quality] low fps — render scale', pixelRatio.toFixed(2));
     }
   }
 }
 
 // ---------- boot ----------
-makePlayer();
-makeEnemy();
-if (params.has('quick')) {
-  setState('intro');
-} else {
-  setState('title');
-}
-requestAnimationFrame(frame);
-console.log('[robo-revolution] booted');
+// mech models load first (from the page bundle when packed, else from assets/models)
+(async () => {
+  const press = document.getElementById('press-start');
+  const pressText = press ? press.innerHTML : '';
+  if (press) press.textContent = 'LOADING HANGAR…';
+  try { G.mechsLoaded = await preloadMechs(); } catch (e) { console.warn('[boot] mech preload failed', e); }
+  if (press) press.innerHTML = pressText;
+  makePlayer();
+  makeEnemy();
+  if (params.has('quick')) setState('intro');
+  else setState('title');
+  last = performance.now();
+  requestAnimationFrame(frame);
+  console.log('[robo-revolution] booted', G.mechsLoaded);
+})();
